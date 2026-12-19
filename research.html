@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantPulse Research · 滚动验证</title>  <script type="module" crossorigin src="./research-C4EOS2Ti.js"></script>
+  <link rel="modulepreload" crossorigin href="./marketData-Dj7s3KYf.js">
+  <link rel="stylesheet" crossorigin href="./research-B8jZgIDm.css">
+</head>
+<body>
+<header><strong><i>∿</i> QUANTPULSE <em>RESEARCH</em></strong><a href="./index.html">单标的沙盒 ↗</a></header>
+<main>
+<div class="line"><h1>滚动样本外验证</h1><span id="status">正在连接本机数据库…</span></div>
+<div class="line tools"><p>网页演示使用模拟数据。导入文件仅在浏览器中计算，不会上传。<br>日线 CSV 请使用 date,open,high,low,close,volume 表头，日期格式 YYYY-MM-DD，不含分红送转。</p><div><button id="demo">恢复模拟</button> <button id="import">导入日线 CSV</button><input type="file" id="upload" accept=".csv" hidden multiple></div></div>
+<form id="form">
+<label class="wide">当前数据 · 最多 20 只<input name="codes" readonly required></label>
+<label>起始日期<input type="date" name="from" value="2018-01-01" required></label>
+<label>结束日期<input type="date" name="to" required></label>
+<label>训练 / 日线<input name="train" type="number" value="484" min="120" max="3000" required></label>
+<label>测试 / 日线<input name="test" type="number" value="121" min="30" max="1000" required></label>
+<label>每只本金 / 元<input name="capital" type="number" value="100000" min="1000" max="10000000000" required></label>
+<label>双边佣金 / bp<input name="fee" value="3" type="number" required></label>
+<label>最低佣金 / 元<input name="min" value="5" type="number" required></label>
+<label>单边滑点 / bp<input name="slip" value="2" type="number" required></label>
+<label>卖出税 / bp<input name="tax" value="5" type="number" required></label>
+<button class="primary">运行研究 →</button>
+</form>
+<div class="line tools"><span>日线 · 9 组 EMA · 每只独立账户 · 费用为模拟假设</span><div><button id="load">回放快照</button> <input hidden type="file" id="file" accept=".json"><button id="save" disabled>保存快照</button> <button id="csv" disabled>导出订单</button></div></div>
+<p id="note" role="status"></p>
+<section id="summary"></section><div id="detail"></div>
+<details><summary>研究方法与适用边界</summary>
+<p>每个窗口仅根据此前训练段的净夏普选参，至少成交两次才入选，无合格组合则目标空仓。快线 5 / 10 / 20，慢线 30 / 60 / 90。指标从所选起点连续计算，最初 90 根预热，首段训练可用期相应缩短。末段可能不足整窗。快线高于慢线则目标满仓，否则空仓。测试跨窗保留现金与持股，期末按收盘估值。</p>
+<p>前收盘定目标，下一根开盘模拟成交，每日最多一笔，买入按 100 股取整。零成交量和不利方向的一字线拒单，次日按最新信号重试。基准为同股票样本外首日起买入持有，同样计费。压力情景固定原选参，佣金、最低佣金和滑点翻倍。1 bp = 0.01%，税费全期固定。夏普按 242 根年化，无风险利率设为 0。</p>
+<p>未复权价格成交。按除权参考价串联指标，除息日计入税前现金，送转取整，配股跳过。未模拟派息延迟、逐日板块规则、部分成交或冲击成本。日期间隔超过 7 天仅提示，含节假日。股票池为手选，区间可能不同，无退市样本校正。仅作研究。</p></details>
+</main></body></html>
