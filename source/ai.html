@@ -9,5 +9,5 @@
 <section><label>策略描述<textarea id="prompt" maxlength="2000" rows="4" placeholder="例如：用 10 日和 60 日 EMA 交叉，金叉买入，死叉卖出。" style="display:block;width:100%;padding:12px;font:inherit;margin:10px 0"></textarea></label>
 <button id="generate" class="primary">调用 API 生成</button> <button id="cancel" disabled>取消</button> <button id="demo">查看离线示例</button>
 <p id="message" role="status"></p></section>
-<section id="preview" hidden><h2 id="name"></h2><p id="explanation"></p><pre id="json" style="white-space:pre-wrap"></pre><button id="apply" class="primary">应用到回测</button> <button id="download">下载策略 JSON</button><p>应用后使用工作台当前数据回测。AI 助手只生成引擎支持的配置，不执行模型输出的 JavaScript。</p></section>
+<section id="preview" hidden><h2 id="name"></h2><p id="explanation"></p><pre id="json" style="white-space:pre-wrap"></pre><button id="apply" class="primary">保存到策略区并回测</button> <button id="download">下载策略 JSON</button><p>保存后在工作台显示独立策略卡片，并使用当前数据回测。策略保存在此浏览器中。AI 助手只生成引擎支持的配置，不执行模型输出的 JavaScript。</p></section>
 </main><script type="module" src="./src/ai.js"></script></body></html>

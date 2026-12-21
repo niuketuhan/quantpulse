@@ -1,6 +1,7 @@
 import { generatePresetDataset, parseOHLCVCSV } from './core/marketData.js';
 import { STRATEGY_DEFS } from './core/backtestEngine.js';
 import {validateStrategy,storageKey} from './core/aiStrategy.js';
+import {readStrategies,saveStrategy,deleteStrategy} from './core/strategyLibrary.js';
 import { BacktestWorkerClient } from './worker/workerClient.js';
 import { KLineChart } from './charts/klineChart.js';
 import { EquityChart } from './charts/equityChart.js';
@@ -14,6 +15,7 @@ const state = {
   assetId: 'BTC_1H',
   dataset: null,
   strategyId: 'dual_ma',
+  customId: null,
   params: {},
   feeRate: 0.0005,
   slippage: 0.0002,
@@ -252,7 +254,7 @@ function renderStrategyCards() {
   for (const def of Object.values(STRATEGY_DEFS)) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `strat-card${def.id === state.strategyId ? ' active' : ''}`;
+    btn.className = `strat-card${!state.customId && def.id === state.strategyId ? ' active' : ''}`;
     btn.dataset.strategy = def.id;
     btn.innerHTML = `
       <div class="strat-code">${def.code}</div>
@@ -261,8 +263,65 @@ function renderStrategyCards() {
     btn.addEventListener('click', () => selectStrategy(def.id));
     dom.strategyGrid.appendChild(btn);
   }
+  for(const saved of readStrategies()){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='strat-card'+(state.customId===saved.id?' active':'');
+    btn.dataset.custom=saved.id;
+    const code=document.createElement('div');code.className='strat-code';code.textContent='CUSTOM · '+STRATEGY_DEFS[saved.strategyId].code;
+    const name=document.createElement('div');name.className='strat-name';name.textContent=saved.name;
+    btn.append(code,name);btn.title=saved.explanation;
+    btn.onclick=async()=>{
+      state.customId=saved.id;state.strategyId=saved.strategyId;state.params={...saved.params};
+      renderStrategyCards();renderParamSliders();resetOptimizerState();await triggerBacktest();
+    };
+    dom.strategyGrid.appendChild(btn);
+  }
+  const action=(text,fn)=>{const b=document.createElement('button');b.type='button';b.className='strat-card';b.textContent=text;b.onclick=fn;dom.strategyGrid.appendChild(b)};
+  action('＋ 新建策略',openStrategyDialog);
+  action('AI 生成策略 ↗',()=>{location.href='./ai.html'});
+  if(state.customId){
+    action('保存当前参数',()=>{
+      try{
+        const old=readStrategies().find(r=>r.id===state.customId);
+        saveStrategy({strategyId:state.strategyId,params:state.params,explanation:old?.explanation||'手动配置'},old?.name,state.customId);
+        renderStrategyCards();showToast('参数已保存','info');
+      }catch(e){showToast(e.message,'error')}
+    });
+    action('删除当前策略',async()=>{
+      if(!confirm('删除当前自定义策略？'))return;
+      try{deleteStrategy(state.customId);state.customId=null;await selectStrategy('dual_ma',true)}catch(e){showToast(e.message,'error')}
+    });
+  }
   const activeDef = STRATEGY_DEFS[state.strategyId];
-  dom.strategySummary.textContent = activeDef.summary;
+  dom.strategySummary.textContent = readStrategies().find(r=>r.id===state.customId)?.explanation||activeDef.summary;
+}
+
+function openStrategyDialog(){
+  document.getElementById('new-strategy-dialog')?.remove();
+  const dialog=document.createElement('dialog');dialog.id='new-strategy-dialog';
+  dialog.style.cssText='background:var(--bg,#101923);color:var(--text,#e4edf7);border:1px solid #52677c;border-radius:12px;padding:22px;max-width:94vw;width:460px';
+  dialog.innerHTML='<form method="dialog"><h2>新建策略</h2><label>策略名称<input id="custom-name" maxlength="40" required value="我的策略" style="display:block;width:100%;margin:8px 0;padding:8px"></label><label>基础策略<select id="custom-base" style="display:block;width:100%;margin:8px 0;padding:8px"></select></label><div id="custom-params"></div><p id="custom-error" role="status"></p><button value="cancel">取消</button> <button type="button" id="custom-create">创建并回测</button></form>';
+  document.body.appendChild(dialog);
+  const select=dialog.querySelector('#custom-base');
+  for(const d of Object.values(STRATEGY_DEFS)){const o=document.createElement('option');o.value=d.id;o.textContent=d.name;select.append(o)}
+  const fields=()=>{
+    const box=dialog.querySelector('#custom-params');box.replaceChildren();
+    for(const p of STRATEGY_DEFS[select.value].params){
+      const label=document.createElement('label');label.textContent=p.label;
+      const input=document.createElement('input');Object.assign(input,{type:'number',min:p.min,max:p.max,step:p.step,value:p.default});input.dataset.param=p.key;input.required=true;input.style.cssText='display:block;width:100%;padding:8px;margin:8px 0';label.append(input);box.append(label);
+    }
+  };
+  select.onchange=fields;fields();
+  dialog.querySelector('#custom-create').onclick=async()=>{
+    if(!dialog.querySelector('form').reportValidity())return;
+    try{
+      const saved=saveStrategy({strategyId:select.value,params:Object.fromEntries([...dialog.querySelectorAll('[data-param]')].map(i=>[i.dataset.param,Number(i.value)])),explanation:'手动创建。'+STRATEGY_DEFS[select.value].summary},dialog.querySelector('#custom-name').value);
+      state.customId=saved.id;state.strategyId=saved.strategyId;state.params={...saved.params};
+      dialog.close();renderStrategyCards();renderParamSliders();resetOptimizerState();await triggerBacktest();
+    }catch(e){dialog.querySelector('#custom-error').textContent=e.message}
+  };
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 
 function renderParamSliders() {
@@ -825,8 +884,9 @@ function closeTdxModal() {
   dom.tdxModal.hidden = true;
 }
 
-async function selectStrategy(strategyId) {
-  if (state.strategyId === strategyId) return;
+async function selectStrategy(strategyId,force=false) {
+  if (!force && !state.customId && state.strategyId === strategyId) return;
+  state.customId=null;
   state.strategyId = strategyId;
   state.params = defaultParamsFor(strategyId);
   renderStrategyCards();
@@ -1275,6 +1335,8 @@ async function init() {
     sessionStorage.removeItem(storageKey);
     try{
       const generated=validateStrategy(JSON.parse(aiConfig));
+      const saved=saveStrategy(generated,'AI · '+STRATEGY_DEFS[generated.strategyId].name);
+      state.customId=saved.id;
       state.strategyId=generated.strategyId;
       state.params=generated.params;
     }catch{showToast('AI 策略配置无效，已加载默认策略','error')}
