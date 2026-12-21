@@ -23,6 +23,7 @@ $('generate').onclick=async()=>{
     controller=new AbortController();
     const timer=setTimeout(()=>controller?.abort(),90000);
     $('generate').disabled=$('demo').disabled=true;$('cancel').disabled=false;
+    for(const id of ['prompt','endpoint','key','model'])$(id).disabled=true;
     $('message').textContent='正在生成…';
     try{
       const token=$('key').value.trim();
@@ -38,7 +39,7 @@ $('generate').onclick=async()=>{
       if(!controller.signal.aborted)show(parsed,'已生成，请核对参数与描述后应用。');
     }finally{clearTimeout(timer)}
   }catch(e){$('message').textContent=e.name==='AbortError'?'请求已取消或超过 90 秒':e instanceof TypeError?'请求失败，请检查接口网络及 CORS 配置':e.message}
-  finally{controller=null;$('generate').disabled=$('demo').disabled=false;$('cancel').disabled=true}
+  finally{controller=null;$('generate').disabled=$('demo').disabled=false;$('cancel').disabled=true;for(const id of ['prompt','endpoint','key','model'])$(id).disabled=false}
 };
 $('cancel').onclick=()=>controller?.abort();
 $('apply').onclick=()=>{if(result){sessionStorage.setItem(storageKey,JSON.stringify(validateStrategy(result)));location.href='./index.html'}};
