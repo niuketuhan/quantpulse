@@ -17,7 +17,14 @@ export function validateStrategy(x){
   if(typeof x.explanation!=='string'||x.explanation.length>2000)throw Error('缺少有效策略说明');
   return {strategyId:x.strategyId,params,explanation:x.explanation};
 }
-export function parseStrategy(text){
+export function parseStrategy(text,description=''){
   if(typeof text!=='string'||text.length>12000)throw Error('模型输出为空或过长');
-  return validateStrategy(JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')));
+  const x=JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+  if(x?.unsupported===true){
+    const id=/网格|震荡|横盘/.test(description)?'grid':/RSI|超卖|超买/i.test(description)?'rsi_revert':/布林|回归|抄底/.test(description)?'bollinger':'dual_ma';
+    const d=STRATEGY_DEFS[id];
+    return validateStrategy({strategyId:id,params:Object.fromEntries(d.params.map(p=>[p.key,p.default])),
+      explanation:'本地模板补全：模型未给出可执行配置，系统按描述选择“'+d.name+'”及默认参数。'+d.summary+' 这是对原描述的近似实现，未表达的条件暂未实现，未验证收益。'});
+  }
+  return validateStrategy(x);
 }

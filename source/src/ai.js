@@ -30,12 +30,12 @@ $('generate').onclick=async()=>{
       const response=await fetch(endpoint.href,{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,
         headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
         body:JSON.stringify({model,messages:[
-          {role:'system',content:'你是策略配置生成器。仅输出 JSON，不生成代码。严格遵循下列四类策略的现有信号语义与参数范围、步长，不添加风控或组合条件。如果用户要求无法表达，输出 {"unsupported":true}。格式 {"strategyId":"...","params":{},"explanation":"用中文准确说明信号、参数和限制"}。双均线慢线至少比快线大2。规格 '+JSON.stringify(schema)},
+          {role:'system',content:'你是自然语言策略配置生成器。用户可以用口语描述，也可以只说“帮我写一个能赚钱的策略”“稳健一点”“追涨”“低买高卖”。请主动从下列四类策略选择最贴近的一种，补全未指定的合理参数，必须返回可执行配置。宽泛或缺少参数不应拒绝。无法精确表达的要求用最接近的策略近似，并在说明中列出假设和未实现条件。不得保证收益。仅输出 JSON，不生成代码，不添加引擎不支持的字段。格式 {"strategyId":"...","params":{},"explanation":"中文说明参数、信号、选择理由、假设与限制"}。严格遵守范围与步长，双均线慢线至少比快线大2。默认可选双EMA趋势跟踪。规格 '+JSON.stringify(schema)},
           {role:'user',content:description}
         ]})});
       if(!response.ok)throw Error('接口返回 HTTP '+response.status+'，请检查地址、密钥、配额和模型');
       const data=await response.json();
-      const parsed=parseStrategy(data.choices?.[0]?.message?.content);
+      const parsed=parseStrategy(data.choices?.[0]?.message?.content,description);
       if(!controller.signal.aborted)show(parsed,'已生成，请核对参数与描述后应用。');
     }finally{clearTimeout(timer)}
   }catch(e){$('message').textContent=e.name==='AbortError'?'请求已取消或超过 90 秒':e instanceof TypeError?'请求失败，请检查接口网络及 CORS 配置':e.message}
