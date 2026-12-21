@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuantPulse Research — 万级 K 线渲染与多线程量化回测工作台</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2307090d'/%3E%3Cpath d='M9 7v18M23 7v18' stroke='%2364748b' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='6.5' y='11' width='5' height='10' rx='1' fill='%2310b981'/%3E%3Crect x='20.5' y='10' width='5' height='8' rx='1' fill='%2338bdf8'/%3E%3Cpath d='M13 17l3-4 3 2' stroke='%23f43f5e' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles/terminal.css" />
+  </head>
+  <body>
+    <header class="topbar" role="banner">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 4v16M17 4v16" opacity="0.45" />
+            <rect x="4.5" y="8" width="5" height="8" rx="1" fill="var(--emerald)" stroke="none" />
+            <rect x="14.5" y="6.5" width="5" height="7" rx="1" fill="var(--accent)" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-title">QUANTPULSE</span>
+        <a href="./research.html" style="color:var(--accent);font-size:13px;white-space:nowrap">滚动研究 ↗</a>
+        <a href="./ai.html" style="color:var(--accent);font-size:13px;white-space:nowrap">AI 写策略 ↗</a>
+      </div>
+
+      <div class="topbar-assets" role="group" aria-label="行情标的切换">
+        <div class="segmented" id="asset-selector">
+          <button type="button" class="seg-btn active" data-asset="BTC_1H">模拟 BTC 1H · 20K</button>
+          <button type="button" class="seg-btn" data-asset="NVDA_15M">模拟 NVDA 15M · 12K</button>
+          <button type="button" class="seg-btn" data-asset="GOLD_1H">模拟 XAU 1H · 10K</button>
+        </div>
+        <button type="button" class="icon-btn tdx-picker-btn" id="btn-tdx-picker" hidden title="检索全市场 6,719 只 A 股/指数日K (快捷键 /)">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <span id="tdx-picker-label">A股 6,719</span>
+        </button>
+      </div>
+
+      <div class="topbar-telemetry" aria-label="实时性能遥测">
+        <div class="tel-chip" title="当前加载 K 线总数">
+          <span class="tel-key">BARS</span>
+          <span class="tel-val" id="tel-bars">20,000</span>
+        </div>
+        <div class="tel-chip" title="Canvas 2D 单帧渲染耗时">
+          <span class="tel-key">CANVAS</span>
+          <span class="tel-val" id="tel-canvas">-- ms</span>
+        </div>
+        <div class="tel-chip" title="Web Worker 多线程回测耗时">
+          <span class="tel-key">WORKER</span>
+          <span class="tel-val" id="tel-worker">-- ms</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <input type="file" id="csv-file-input" accept=".csv,text/csv" hidden />
+        <button type="button" class="icon-btn" id="btn-import-csv" title="导入本地 OHLCV CSV 行情（也可直接拖拽文件到页面）">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+          </svg>
+          <span>导入 CSV</span>
+        </button>
+        <button type="button" class="icon-btn ghost" id="btn-sample-csv" title="下载标准 OHLCV CSV 示例文件用于测试拖放导入">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />
+          </svg>
+          <span>模板</span>
+        </button>
+        <button type="button" class="icon-btn theme-btn" id="btn-theme-toggle" title="切换 Obsidian Dark / Silver Terminal 主题 (快捷键 T)" aria-label="切换主题">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <span id="theme-label">SILVER</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage" aria-label="图表工作区">
+        <div class="chart-hud">
+          <div class="hud-left">
+            <span class="hud-symbol" id="hud-symbol">BTC/USDT · 1H</span>
+            <span class="hud-time" id="hud-time">--</span>
+            <div class="hud-ohlc" id="hud-ohlc">
+              <span>O <b id="hud-o">--</b></span>
+              <span>H <b id="hud-h">--</b></span>
+              <span>L <b id="hud-l">--</b></span>
+              <span>C <b id="hud-c">--</b></span>
+              <span class="hud-chg" id="hud-chg">--</span>
+              <span class="hud-vol">V <b id="hud-v">--</b></span>
+            </div>
+            <div class="hud-overlays" id="hud-overlays"></div>
+          </div>
+
+          <div class="hud-controls" role="group" aria-label="视口缩放控制">
+            <div class="mini-seg" id="adj-seg" hidden title="切换个股前复权（含除权除息）或不复权原始价格">
+              <button type="button" class="mini-seg-btn active" data-adj="qfq">前复权</button>
+              <button type="button" class="mini-seg-btn" data-adj="raw">不复权</button>
+            </div>
+            <button type="button" class="hud-btn" id="btn-zoom-in" title="放大 (+)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" class="hud-btn" id="btn-zoom-out" title="缩小 (-)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" class="hud-btn text" id="btn-reset-view" title="复位至最近 220 根 K 线 (0)">220</button>
+            <button type="button" class="hud-btn text accent" id="btn-fit-all" title="全览全部 K 线（自动触发 LOD 分桶渲染） (A)">ALL</button>
+          </div>
+        </div>
+
+        <div class="kline-wrap" id="kline-wrap">
+          <canvas id="kline-canvas" aria-label="万级 K 线主图"></canvas>
+        </div>
+
+        <div class="stage-splitter" id="stage-splitter" role="separator" aria-orientation="horizontal" title="上下拖拽调整 K 线与策略收益曲线高度比例">
+          <span class="splitter-grip" aria-hidden="true"></span>
+        </div>
+
+        <div class="equity-panel" id="equity-panel">
+          <div class="subchart-bar">
+            <div class="subchart-readout">
+              <span class="sub-item strat"><i class="dot"></i>策略收益 <b id="sub-ret">--</b></span>
+              <span class="sub-item bench"><i class="dash"></i>买入持有 <b id="sub-bench">--</b></span>
+              <span class="sub-item dd">回撤 <b id="sub-dd">--</b></span>
+            </div>
+            <div class="subchart-controls" role="group" aria-label="策略收益曲线控制">
+              <div class="mini-seg" id="return-mode-seg" title="切换全周期累计收益率或当前视口起点归零收益率">
+                <button type="button" class="mini-seg-btn active" data-mode="cumulative">累计%</button>
+                <button type="button" class="mini-seg-btn" data-mode="viewport">区间%</button>
+              </div>
+              <button type="button" class="hud-btn text active" id="btn-toggle-dd" title="显示或隐藏水下回撤阴影区">回撤</button>
+              <button type="button" class="hud-btn text" id="btn-pin-top" title="将策略收益曲线置顶到 K 线图上方">置顶</button>
+              <button type="button" class="hud-btn text" id="btn-expand-return" title="放大或恢复策略收益曲线高度">展开</button>
+            </div>
+          </div>
+          <div class="equity-wrap" id="equity-wrap">
+            <canvas id="equity-canvas" aria-label="策略收益率与回撤联动曲线"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="量化策略控制台">
+        <div class="kpi-grid" id="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">策略总收益</div>
+            <div class="kpi-value" id="kpi-return">--</div>
+            <div class="kpi-sub" id="kpi-alpha">Alpha --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">年化收益率</div>
+            <div class="kpi-value" id="kpi-annual">--</div>
+            <div class="kpi-sub" id="kpi-bench">基准 --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">最大回撤</div>
+            <div class="kpi-value" id="kpi-dd">--</div>
+            <div class="kpi-sub" id="kpi-equity">期末 --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">夏普比率</div>
+            <div class="kpi-value" id="kpi-sharpe">--</div>
+            <div class="kpi-sub">年化风险收益比</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">胜率 / 盈亏比</div>
+            <div class="kpi-value" id="kpi-winrate">--</div>
+            <div class="kpi-sub" id="kpi-pf">PF --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平仓次数 / 手续费</div>
+            <div class="kpi-value" id="kpi-trades">--</div>
+            <div class="kpi-sub" id="kpi-fees">Fee --</div>
+          </div>
+        </div>
+
+        <div class="panel-tabs" role="tablist" aria-label="控制台功能切换">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="strategy">策略调参</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimize">百组寻优</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trades">成交明细</button>
+        </div>
+
+        <div class="tab-panels">
+          <section class="tab-panel active" id="panel-strategy" role="tabpanel">
+            <div class="section-head">
+              <span>策略模型</span>
+              <span class="badge-rigor">T+1 开盘撮合 · 零未来函数</span>
+            </div>
+
+            <div class="strategy-grid" id="strategy-grid"></div>
+            <p class="strategy-summary" id="strategy-summary"></p>
+
+            <div class="section-head">
+              <span>核心参数（实时 Web Worker 演算）</span>
+            </div>
+            <div class="param-list" id="param-list"></div>
+
+            <details class="friction-box">
+              <summary>
+                <span>交易摩擦与风控参数 (SL / TP)</span>
+                <span class="friction-preview" id="friction-preview">0.05% + 0.02%</span>
+              </summary>
+              <div class="friction-body">
+                <div class="param-item">
+                  <div class="param-top">
+                    <label for="slider-fee">双边手续费率</label>
+                    <span class="param-val" id="val-fee">0.05%</span>
+                  </div>
+                  <input type="range" id="slider-fee" min="0" max="0.2" step="0.01" value="0.05" />
+                </div>
+                <div class="param-item">
+                  <div class="param-top">
+                    <label for="slider-slip">执行滑点损耗</label>
+                    <span class="param-val" id="val-slip">0.02%</span>
+                  </div>
+                  <input type="range" id="slider-slip" min="0" max="0.15" step="0.01" value="0.02" />
+                </div>
+                <div class="param-item">
+                  <div class="param-top">
+                    <label for="slider-sl">盘中硬止损 (SL)</label>
+                    <span class="param-val" id="val-sl">关闭</span>
+                  </div>
+                  <input type="range" id="slider-sl" min="0" max="20" step="1" value="0" />
+                </div>
+                <div class="param-item">
+                  <div class="param-top">
+                    <label for="slider-tp">盘中硬止盈 (TP)</label>
+                    <span class="param-val" id="val-tp">关闭</span>
+                  </div>
+                  <input type="range" id="slider-tp" min="0" max="40" step="1" value="0" />
+                </div>
+                <p class="rigor-note">第 i 根收盘计算信号，严格于第 i+1 根开盘成交；盘中触发止损优先于止盈按保守价格平仓。</p>
+              </div>
+            </details>
+          </section>
+
+          <section class="tab-panel" id="panel-optimize" role="tabpanel" hidden>
+            <div class="opt-controls-row">
+              <div class="mini-seg" id="oos-mode-seg" title="选择全样本寻优，或仅用前 70% 寻优并在后 30% 样本外独立验证防过拟合">
+                <button type="button" class="mini-seg-btn active" data-oos="1">全样本</button>
+                <button type="button" class="mini-seg-btn" data-oos="0.7">70/30 样本外</button>
+              </div>
+              <div class="mini-seg" id="heatmap-metric-seg" title="切换热力图着色评估维度">
+                <button type="button" class="mini-seg-btn active" data-metric="sharpe">夏普</button>
+                <button type="button" class="mini-seg-btn" data-metric="totalReturn">收益%</button>
+                <button type="button" class="mini-seg-btn" data-metric="maxDrawdown">回撤%</button>
+              </div>
+            </div>
+
+            <div class="opt-toolbar">
+              <button type="button" class="primary-btn" id="btn-run-optimize">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+                <span>运行 10×10 参数寻优</span>
+              </button>
+              <span class="opt-meta" id="opt-meta">未运行</span>
+            </div>
+
+            <div class="heatmap-axes" id="heatmap-axes">
+              <span id="axis-y-label">Y: 慢线周期</span>
+              <span id="axis-x-label">X: 快线周期</span>
+            </div>
+
+            <div class="heatmap-wrap" id="heatmap-wrap">
+              <canvas id="heatmap-canvas" aria-label="10×10 参数夏普热力图"></canvas>
+            </div>
+
+            <div class="heatmap-legend">
+              <span id="legend-lo">低夏普</span>
+              <div class="legend-bar"></div>
+              <span id="legend-hi">高夏普</span>
+              <span class="legend-best"><i></i>最优格</span>
+            </div>
+
+            <div class="opt-inspector" id="opt-inspector">
+              <div class="inspector-title" id="inspector-title">最优 / 悬停参数组合</div>
+              <div class="inspector-stats" id="inspector-stats">点击上方按钮在 Worker 中并行扫描 100 组参数组合</div>
+              <button type="button" class="secondary-btn" id="btn-apply-best" disabled>套用最优参数组合</button>
+            </div>
+          </section>
+
+          <section class="tab-panel" id="panel-trades" role="tabpanel" hidden>
+            <div class="section-head">
+              <span>撮合流水（点击定位 K 线）</span>
+              <div class="trades-head-actions">
+                <span id="trades-count-badge">0 笔</span>
+                <button type="button" class="hud-btn text" id="btn-export-trades" title="导出完整成交明细 CSV">导出 CSV</button>
+              </div>
+            </div>
+            <div class="trades-header">
+              <span>方向</span>
+              <span>时间 (UTC)</span>
+              <span>成交价</span>
+              <span>净盈亏</span>
+            </div>
+            <div class="trades-list" id="trades-list"></div>
+          </section>
+
+          <section class="tab-panel" id="panel-quant" role="tabpanel" hidden>
+            <div class="section-head">
+              <span>当前标的基本面与估值因子</span>
+              <span class="quant-ind-badge" id="quant-sec-ind">--</span>
+            </div>
+            <div class="quant-factor-grid" id="quant-sec-factors"></div>
+
+            <div class="section-head">
+              <span>A 股市场情绪与宏观风向</span>
+              <span id="quant-macro-date">--</span>
+            </div>
+            <div class="quant-factor-grid" id="quant-macro-grid"></div>
+
+            <div class="section-head">
+              <span>低估行业板块 Top 6 (PE-TTM)</span>
+            </div>
+            <div class="quant-mini-list" id="quant-industries-list"></div>
+
+            <div class="section-head">
+              <span>近期龙虎榜净买入 (点击加载回测)</span>
+              <span id="quant-lhb-date">--</span>
+            </div>
+            <div class="quant-mini-list" id="quant-lhb-list"></div>
+
+            <div class="section-head">
+              <span>已入库免费量化数据集</span>
+            </div>
+            <div class="quant-mini-list" id="quant-catalog-list"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <div class="drop-overlay" id="drop-overlay" hidden>
+      <div class="drop-card">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+        </svg>
+        <div class="drop-title">释放鼠标导入 OHLCV CSV</div>
+        <div class="drop-sub">支持 TradingView / Binance / Yahoo Finance 标准表头</div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="tdx-modal" hidden role="dialog" aria-modal="true" aria-labelledby="tdx-modal-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title" id="tdx-modal-title">A 股全市场日 K 数据库检索</div>
+            <div class="modal-sub" id="tdx-modal-sub">6,719 只证券 · 沪深北股票与指数 · 1990-12-19 ~ 2026-11-05</div>
+          </div>
+          <button type="button" class="hud-btn" id="btn-tdx-close" aria-label="关闭">×</button>
+        </div>
+
+        <div class="modal-search-row">
+          <input
+            type="text"
+            id="tdx-search-input"
+            class="modal-input"
+            placeholder="输入证券代码或中文简称（如 600519、茅台、300750、bj899050）..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="modal-filters">
+          <div class="mini-seg" id="tdx-market-seg">
+            <button type="button" class="mini-seg-btn active" data-market="all">全部市场</button>
+            <button type="button" class="mini-seg-btn" data-market="sh">沪 SH</button>
+            <button type="button" class="mini-seg-btn" data-market="sz">深 SZ</button>
+            <button type="button" class="mini-seg-btn" data-market="bj">北 BJ</button>
+          </div>
+          <div class="mini-seg" id="tdx-type-seg">
+            <button type="button" class="mini-seg-btn active" data-type="all">全部</button>
+            <button type="button" class="mini-seg-btn" data-type="stock">股票</button>
+            <button type="button" class="mini-seg-btn" data-type="index">指数</button>
+            <button type="button" class="mini-seg-btn" data-type="etf">ETF</button>
+          </div>
+          <div class="mini-seg" id="tdx-preset-seg" title="按多因子快速选股">
+            <button type="button" class="mini-seg-btn active" data-preset="all">不限因子</button>
+            <button type="button" class="mini-seg-btn" data-preset="value">低估蓝筹</button>
+            <button type="button" class="mini-seg-btn" data-preset="growth">高成长</button>
+            <button type="button" class="mini-seg-btn" data-preset="dividend">高股息</button>
+          </div>
+        </div>
+
+        <div class="modal-results" id="tdx-results"></div>
+      </div>
+    </div>
+
+    <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

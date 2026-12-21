@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 策略助手 | QuantPulse</title><link rel="stylesheet" href="./styles/lab.css"></head>
+<body><header><strong>QUANTPULSE AI</strong><a href="./index.html">返回回测工作台 ↗</a></header><main>
+<h1>描述想法，生成策略</h1><p>支持双 EMA 交叉、布林带回归、RSI 反转、动态网格。生成参数及解释，预览后应用到回测。</p>
+<section><label>完整 API 地址（兼容 Chat Completions，须支持浏览器跨域请求）<input id="endpoint" type="url" placeholder="https://你的接口域名/v1/chat/completions" autocomplete="off"></label>
+<label>模型 ID<input id="model" placeholder="填写服务商提供的模型 ID" autocomplete="off"></label>
+<label>API Key（只在当前页面内存中使用）<input id="key" type="password" autocomplete="off" placeholder="仅使用你信任的接口与个人临时密钥"></label>
+<p>点击生成将把描述及策略规格发送给上述接口，可能产生 API 费用。不会发送行情、交易记录。请勿在公共网页填入共享或生产密钥，服务端代理可免填 Key。刷新页面会清空设置。</p></section>
+<section><label>策略描述<textarea id="prompt" maxlength="2000" rows="4" placeholder="例如：用 10 日和 60 日 EMA 交叉，金叉买入，死叉卖出。" style="display:block;width:100%;padding:12px;font:inherit;margin:10px 0"></textarea></label>
+<button id="generate" class="primary">调用 API 生成</button> <button id="cancel" disabled>取消</button> <button id="demo">查看离线示例</button>
+<p id="message" role="status"></p></section>
+<section id="preview" hidden><h2 id="name"></h2><p id="explanation"></p><pre id="json" style="white-space:pre-wrap"></pre><button id="apply" class="primary">应用到回测</button> <button id="download">下载策略 JSON</button><p>应用后使用工作台当前数据回测。AI 助手只生成引擎支持的配置，不执行模型输出的 JavaScript。</p></section>
+</main><script type="module" src="./src/ai.js"></script></body></html>
